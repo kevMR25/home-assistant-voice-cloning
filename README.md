@@ -21,7 +21,7 @@ Every component is swappable. Start simple, upgrade as you go.
 
 ## Setup Flow
 
-![Setup flow diagram](docs/setup-flow.svg)
+![Setup flow diagram](setup-flow.svg)
 
 
 ---
@@ -113,14 +113,14 @@ The XTTS server runs on your computer and exposes your cloned voice to Home Assi
 
 **macOS Apple Silicon:**
 ```bash
-git clone https://github.com/YOUR_USERNAME/ha-voice-cloning.git
+git clone https://github.com/kevMR25/home-assistant-voice-cloning.git
 cd ha-voice-cloning
 chmod +x scripts/install-macos.sh && ./scripts/install-macos.sh
 ```
 
 **Linux:**
 ```bash
-git clone https://github.com/YOUR_USERNAME/ha-voice-cloning.git
+git clone https://github.com/kevMR25/home-assistant-voice-cloning.git
 cd ha-voice-cloning
 chmod +x scripts/install-linux.sh && ./scripts/install-linux.sh
 ```
