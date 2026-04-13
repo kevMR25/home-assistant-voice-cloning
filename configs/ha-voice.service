@@ -1,0 +1,20 @@
+[Unit]
+Description=Wyoming XTTS Voice Cloning Server
+After=network.target
+Wants=network.target
+
+[Service]
+Type=simple
+# Change User to your Linux username
+User=YOUR_USERNAME
+WorkingDirectory=/home/YOUR_USERNAME/xtts-wyoming
+ExecStart=/home/YOUR_USERNAME/xtts-wyoming/.venv/bin/python3 /home/YOUR_USERNAME/xtts-wyoming/server.py
+Restart=always
+RestartSec=10
+Environment=XTTS_PORT=10200
+Environment=XTTS_LANGUAGE=en
+# Apple Silicon only — not needed on Linux:
+# Environment=PYTORCH_ENABLE_MPS_FALLBACK=1
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  com.xtts-wyoming.plist — Auto-start Wyoming XTTS server on login (macOS)
+
+  Installation:
+    1. Edit YOUR_USERNAME below (2 places in ProgramArguments, 1 in WorkingDirectory, 2 in log paths)
+    2. Copy to LaunchAgents: cp com.xtts-wyoming.plist ~/Library/LaunchAgents/
+    3. Load it: launchctl load ~/Library/LaunchAgents/com.xtts-wyoming.plist
+
+  Useful commands:
+    Check status:  launchctl list | grep xtts
+    Stop:          launchctl unload ~/Library/LaunchAgents/com.xtts-wyoming.plist
+    Start:         launchctl load ~/Library/LaunchAgents/com.xtts-wyoming.plist
+    View logs:     tail -f ~/xtts-wyoming/xtts.log
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.xtts-wyoming</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <!-- Update YOUR_USERNAME to your macOS username -->
+        <string>/Users/YOUR_USERNAME/xtts-wyoming/.venv/bin/python3</string>
+        <string>/Users/YOUR_USERNAME/xtts-wyoming/server.py</string>
+    </array>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <!--
+            REQUIRED on Apple Silicon.
+            XTTS speaker encoder uses FFT ops (aten::_fft_r2c) not implemented on MPS.
+            This env var allows those ops to fall back to CPU automatically.
+            Even with this set, we run on CPU (MPS doesn't support ComplexFloat dtype).
+        -->
+        <key>PYTORCH_ENABLE_MPS_FALLBACK</key>
+        <string>1</string>
+
+        <!-- Optional overrides:
+        <key>XTTS_PORT</key>
+        <string>10200</string>
+        <key>XTTS_LANGUAGE</key>
+        <string>en</string>
+        -->
+    </dict>
+
+    <key>WorkingDirectory</key>
+    <!-- Update YOUR_USERNAME -->
+    <string>/Users/YOUR_USERNAME/xtts-wyoming</string>
+
+    <key>RunAtLoad</key>
+    <true/>
+
+    <key>KeepAlive</key>
+    <true/>
+
+    <key>StandardOutPath</key>
+    <!-- Update YOUR_USERNAME -->
+    <string>/Users/YOUR_USERNAME/xtts-wyoming/xtts.log</string>
+
+    <key>StandardErrorPath</key>
+    <!-- Update YOUR_USERNAME -->
+    <string>/Users/YOUR_USERNAME/xtts-wyoming/xtts-error.log</string>
+</dict>
+</plist>

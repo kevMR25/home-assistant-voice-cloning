@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+run/
+base_models/
+voices/*/
+!voices/.gitkeep
+*.log
+.DS_Store
+.vscode/
+.idea/

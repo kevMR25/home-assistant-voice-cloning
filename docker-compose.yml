@@ -1,0 +1,74 @@
+# docker-compose.yml — Wyoming XTTS
+#
+# Choose the right profile for your hardware:
+#
+#   CPU / NAS (Synology, QNAP, unRAID, Proxmox LXC, VPS):
+#     docker compose --profile cpu up -d
+#
+#   NVIDIA GPU:
+#     docker compose --profile cuda up -d
+#
+# Voices go in ./voices/<voice_name>/*.wav
+# Fine-tuned models go in ./voices/<voice_name>/best_model.pth + config.json
+#
+# After starting, add to Home Assistant:
+#   Settings → Devices & Services → Add Integration → Wyoming Protocol
+#   Host: <this machine's IP>   Port: 10200
+
+services:
+
+  # ── CPU / NAS ──────────────────────────────────────────────────────────────
+  xtts-wyoming-cpu:
+    profiles: [cpu]
+    build:
+      context: .
+      target: cpu
+    image: xtts-wyoming:cpu
+    container_name: xtts-wyoming
+    restart: unless-stopped
+    ports:
+      - "10200:10200"
+    volumes:
+      # Voices directory — mount from host so you can add voices without rebuilding
+      - ./voices:/app/voices
+      # Model cache — avoids re-downloading on container restart
+      - xtts-model-cache:/root/.local/share/tts
+    environment:
+      XTTS_PORT: "10200"
+      XTTS_LANGUAGE: "en"
+      XTTS_DEVICE: "cpu"
+    # Limit CPU usage if needed (comment out to use all cores)
+    # deploy:
+    #   resources:
+    #     limits:
+    #       cpus: "4"
+    #       memory: "8g"
+
+  # ── NVIDIA GPU ─────────────────────────────────────────────────────────────
+  xtts-wyoming-cuda:
+    profiles: [cuda]
+    build:
+      context: .
+      target: cuda
+    image: xtts-wyoming:cuda
+    container_name: xtts-wyoming
+    restart: unless-stopped
+    ports:
+      - "10200:10200"
+    volumes:
+      - ./voices:/app/voices
+      - xtts-model-cache:/root/.local/share/tts
+    environment:
+      XTTS_PORT: "10200"
+      XTTS_LANGUAGE: "en"
+      XTTS_DEVICE: "auto"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+volumes:
+  xtts-model-cache:
