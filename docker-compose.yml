@@ -1,57 +1,58 @@
-# docker-compose.yml — Wyoming XTTS
+# Home Assistant Local AI — All-in-One Docker Compose
 #
-# Choose the right profile for your hardware:
+# Profiles:
+#   full   — everything: XTTS + Whisper + Ollama + Open WebUI (CPU)
+#   tts    — XTTS voice server only (port 10200)
+#   stt    — Whisper STT only (port 10300)
+#   llm    — Ollama + Open WebUI only (ports 11434 + 3000)
+#   piper  — Piper TTS only (port 10200, faster, built-in voices)
+#   cuda   — NVIDIA GPU variant for Whisper + Ollama
 #
-#   CPU / NAS (Synology, QNAP, unRAID, Proxmox LXC, VPS):
-#     docker compose --profile cpu up -d
+# Usage:
+#   docker compose --profile full up -d
+#   docker compose --profile tts up -d
+#   docker compose --profile cuda up -d
 #
-#   NVIDIA GPU:
-#     docker compose --profile cuda up -d
+# After starting, add each Wyoming service to Home Assistant:
+#   Settings → Devices & Services → Add Integration → Wyoming Protocol
+#   XTTS:    host=<your IP>  port=10200
+#   Whisper: host=<your IP>  port=10300
 #
 # Voices go in ./voices/<voice_name>/*.wav
-# Fine-tuned models go in ./voices/<voice_name>/best_model.pth + config.json
-#
-# After starting, add to Home Assistant:
-#   Settings → Devices & Services → Add Integration → Wyoming Protocol
-#   Host: <this machine's IP>   Port: 10200
+# Fine-tuned models go in ./voices/<voice_name>/model/
 
 services:
 
-  # ── CPU / NAS ──────────────────────────────────────────────────────────────
-  xtts-wyoming-cpu:
-    profiles: [cpu]
+  # ── XTTS Voice Cloning Server (CPU) ────────────────────────────────────────
+  # Serves your cloned voice via Wyoming protocol on port 10200
+  # Supports multiple voices — add subfolders to ./voices/
+  xtts:
+    profiles: [full, tts]
     build:
       context: .
       target: cpu
-    image: xtts-wyoming:cpu
-    container_name: xtts-wyoming
+    image: ha-xtts:cpu
+    container_name: ha-xtts
     restart: unless-stopped
     ports:
       - "10200:10200"
     volumes:
-      # Voices directory — mount from host so you can add voices without rebuilding
       - ./voices:/app/voices
-      # Model cache — avoids re-downloading on container restart
       - xtts-model-cache:/root/.local/share/tts
     environment:
       XTTS_PORT: "10200"
       XTTS_LANGUAGE: "en"
       XTTS_DEVICE: "cpu"
-    # Limit CPU usage if needed (comment out to use all cores)
-    # deploy:
-    #   resources:
-    #     limits:
-    #       cpus: "4"
-    #       memory: "8g"
+      PYTORCH_ENABLE_MPS_FALLBACK: "1"
 
-  # ── NVIDIA GPU ─────────────────────────────────────────────────────────────
-  xtts-wyoming-cuda:
+  # ── XTTS Voice Cloning Server (NVIDIA GPU) ──────────────────────────────────
+  xtts-cuda:
     profiles: [cuda]
     build:
       context: .
       target: cuda
-    image: xtts-wyoming:cuda
-    container_name: xtts-wyoming
+    image: ha-xtts:cuda
+    container_name: ha-xtts
     restart: unless-stopped
     ports:
       - "10200:10200"
@@ -70,5 +71,108 @@ services:
               count: 1
               capabilities: [gpu]
 
+  # ── Piper TTS (fast built-in voices, alternative to XTTS) ──────────────────
+  # Much faster than XTTS (~0.2s vs 4-8s) but uses pre-trained voices
+  # Browse voices at: https://rhasspy.github.io/piper-samples/
+  piper:
+    profiles: [piper]
+    image: rhasspy/wyoming-piper
+    container_name: ha-piper
+    restart: unless-stopped
+    ports:
+      - "10200:10200"
+    volumes:
+      - piper-data:/data
+    command: ["--voice", "en_US-lessac-medium"]
+
+  # ── Wyoming Whisper STT (CPU) ───────────────────────────────────────────────
+  # Local speech-to-text on port 10300
+  # Model options: tiny, small (recommended), medium, large-v3
+  whisper:
+    profiles: [full, stt]
+    image: rhasspy/wyoming-whisper
+    container_name: ha-whisper
+    restart: unless-stopped
+    ports:
+      - "10300:10300"
+    volumes:
+      - whisper-data:/data
+    command: ["--model", "small", "--language", "en"]
+
+  # ── Wyoming Whisper STT (NVIDIA GPU) ───────────────────────────────────────
+  whisper-cuda:
+    profiles: [cuda]
+    image: rhasspy/wyoming-whisper
+    container_name: ha-whisper
+    restart: unless-stopped
+    ports:
+      - "10300:10300"
+    volumes:
+      - whisper-data:/data
+    command: ["--model", "small", "--language", "en"]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  # ── Ollama Local LLM ────────────────────────────────────────────────────────
+  # Local AI brain on port 11434
+  # After starting: docker exec ha-ollama ollama pull llama3.3:70b
+  # Connect to HA via Extended OpenAI Conversation HACS integration:
+  #   Base URL: http://<your IP>:11434/v1
+  #   API Key: sk-placeholder (any value works)
+  ollama:
+    profiles: [full, llm]
+    image: ollama/ollama
+    container_name: ha-ollama
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-models:/root/.ollama
+
+  # ── Ollama Local LLM (NVIDIA GPU) ──────────────────────────────────────────
+  ollama-cuda:
+    profiles: [cuda]
+    image: ollama/ollama
+    container_name: ha-ollama
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-models:/root/.ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  # ── Open WebUI ──────────────────────────────────────────────────────────────
+  # ChatGPT-like interface for your local Ollama models
+  # Access at: http://localhost:3000
+  # Sign up with any email/password (local only, no internet required)
+  open-webui:
+    profiles: [full, llm]
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: ha-open-webui
+    restart: unless-stopped
+    ports:
+      - "3000:8080"
+    volumes:
+      - open-webui-data:/app/backend/data
+    environment:
+      OLLAMA_BASE_URL: "http://ollama:11434"
+    depends_on:
+      - ollama
+
 volumes:
   xtts-model-cache:
+  whisper-data:
+  piper-data:
+  ollama-models:
+  open-webui-data:
